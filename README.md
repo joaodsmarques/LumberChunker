@@ -58,8 +58,8 @@ not automatically load `.env` files.
 Live runs send document windows to the selected provider and may incur charges.
 Use **provider default temperature** for models that reject explicit temperature.
 No provider is initialized until selected, and model IDs have no hard-coded
-default tied to a retired release. These REST adapters have offline contract
-tests; live provider smoke tests remain to be run with credentials.
+default tied to a retired release. Live provider smoke tests remain to be run
+with credentials.
 
 ### Installable package and command line
 
@@ -146,8 +146,8 @@ Raise `ProviderError` for expected failures, with `retryable=True` only for
 transient ones. Its message is shown to users, so keep secrets out of it. Any other
 exception fails the run once and is reported by type name only. The name `demo` is
 reserved for the offline demo. The built-in live providers accept `transport=` (a
-function with the signature of `lumberchunker.providers.post_json`) for proxies and
-offline tests. Custom providers work through the Python API; the CLI and browser UI
+function with the signature of `lumberchunker.providers.post_json`) for proxies or
+offline fakes. Custom providers work through the Python API; the CLI and browser UI
 offer the built-in providers only. See [methodology](docs/METHODOLOGY.md) for
 edge-case behavior and why this implementation does not reproduce legacy outputs
 byte for byte.
@@ -168,18 +168,21 @@ require network access; offline demo runs do not.
 
 ## Maintenance and verification
 
+This repository does not currently include an automated test suite or CI. Check
+a change with the offline demo, which needs no credentials or network access:
+
 ```bash
-python3 -m unittest discover -s tests -v
-node --test tests/frontend.test.cjs
+lumberchunker validate examples/station.txt
+lumberchunker segment examples/station.txt --provider demo --output /tmp/station-check.json
+lumberchunker serve --open
 ```
 
-Tests block external socket connections. HTTP tests feed in-memory requests
-through the real parser/handlers and exercise background runs and disk state.
-Frontend tests execute the event handlers in a small DOM harness. These are not
-a substitute for browser layout QA or live provider tests. CI also checks Python
-3.10/3.12/3.13, lint, builds, and installed wheel assets. See the
-[maintainer guide](docs/MAINTENANCE.md) for the code map, review findings, and
-remaining integration checks.
+`segment` refuses to overwrite an existing output file, so delete the old one or
+choose a new path before running it again.
+
+See the [maintainer guide](docs/MAINTENANCE.md) for the code map, review findings,
+the release checklist, and remaining integration checks, and the
+[verification snapshot](docs/VERIFICATION.md) for what has been checked so far.
 
 The original `Code/` scripts/notebooks and `Example/` results are retained as
 historical research artifacts. The supported user entry point is the

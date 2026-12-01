@@ -18,10 +18,10 @@
 Domain terms are defined in [GLOSSARY.md](../GLOSSARY.md).
 
 To add a built-in provider, implement it in `providers.py`, add it to the registry,
-and add its `<option>` to `static/index.html`; a test fails if the UI list and the
-registry disagree. Tests replace dependencies at their seams instead of patching
-module globals: `RunStore`/`create_server` take a `provider_factory`, and live
-providers take a `transport`.
+and add its `<option>` to `static/index.html`. Keep the UI list and the registry
+in step by hand; nothing checks them automatically. Replace dependencies at their
+seams instead of patching module globals: `RunStore`/`create_server` take a
+`provider_factory`, and live providers take a `transport`.
 
 The CLI and web worker call the same `segment` implementation. Avoid creating a
 second segmentation loop in notebook/UI code. Version the algorithm whenever
@@ -42,7 +42,7 @@ changing persisted field meanings. Keep old benchmark outputs intact.
 | Threshold-crossing and final paragraph excluded from prompts | Include whole crossing/final paragraphs |
 | Intermediate chapter metadata omitted | Ordered distinct chapter metadata for each chunk |
 | Output always named Gemini, overwrites possible | Provider provenance, unique web run IDs, CLI refuses existing output |
-| No shared package/tests/UI | One public API, CLI/local UI, offline checks and CI |
+| No shared package/UI | One public API, CLI and local UI |
 
 ## Runtime state
 
@@ -74,44 +74,44 @@ application boundaries, not an authentication system for Internet hosting.
 See [the current verification snapshot](VERIFICATION.md) for checks actually run
 and remaining environment-dependent checks.
 
+The repository has no automated test suite or CI. These checks need no
+credentials or network access:
+
 ```bash
-python3 -m unittest discover -s tests -v
-node --test tests/frontend.test.cjs
 node --check lumberchunker/static/app.js
-# After installing developer extras:
-ruff check lumberchunker tests
+lumberchunker validate examples/station.txt
+lumberchunker segment examples/station.txt --provider demo --output /tmp/station-check.json
+# After installing developer extras (pip install -e '.[dev]'):
+ruff check lumberchunker
 python -m build
 ```
 
-The Python suite disables non-loopback socket connections and uses fake provider
-responses. HTTP tests pass request bytes through the actual HTTP parser and
-handlers using an in-memory socket, then inspect background workers and saved
-files. This works even in environments where opening a local port is prohibited.
-Node tests exercise user interactions, imported paragraph metadata, text safety,
-search/exports and stale-response races in a small DOM harness.
+Use a fresh `--output` path each time, because `segment` will not overwrite a file.
 
 Before a release, also run the actual browser workflow: load example → segment →
 select/search chunks → download JSON/CSV/TXT → reload saved run. Check a narrow
 viewport. Run a sufficiently long live run to exercise cancel/resume and restart
 the server to verify interrupted-run recovery. Test both providers with a short
 public-domain input, using a model available to the account; record model IDs,
-dates and settings. Mock transport tests do not establish live model availability,
+dates and settings. Offline checks with fake transports do not establish live model availability,
 provider quality, or benchmark reproduction.
 
 ## Remaining work
 
+- An automated test suite and CI. Use fake providers and transports so no test
+  needs credentials or network access.
 - Live provider smoke tests and comparison of boundary quality to manual examples.
 - Full browser layout QA and Docker image build/run in an environment that allows
   local server processes and dependencies. Compose syntax can be checked locally.
-- Build/install the wheel and verify packaged static assets. CI covers this; a
+- Build/install the wheel and verify packaged static assets on each release; a
   minimal source checkout does not require packaging/build dependencies to run.
 - Optional PDF parser integration when `pypdf` is installed; OCR is out of scope.
 - A maintained GutenQA retrieval/RAG benchmark runner if reproducing tables is a
   release requirement. Existing notebooks remain historical, dependency-heavy
-  workflows and have not been revalidated by segmentation-only tests.
+  workflows and have not been revalidated against this package.
 - Choose a repository license with the authors before public package distribution;
   the source checkout did not contain a license. No license was invented here.
 
 The first offline implementation pass does not change existing research notebooks
-or precomputed spreadsheets. Keep provider/API integration checks separate from
-the source-partition and boundary-regression tests.
+or precomputed spreadsheets. Keep checks that call a live provider API separate
+from offline checks of chunk reconstruction and boundary rules.
