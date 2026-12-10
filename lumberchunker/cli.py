@@ -18,7 +18,9 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     serve = commands.add_parser("serve", help="Open the local browser interface; no dependencies required")
     serve.add_argument("--port", type=int, default=5050)
-    serve.add_argument("--host", choices=["127.0.0.1", "0.0.0.0"], default="127.0.0.1")
+    serve.add_argument("--host", choices=["127.0.0.1", "0.0.0.0"], default="127.0.0.1",
+                       help="0.0.0.0 has no login and exposes saved runs and server API keys; "
+                            "use it only inside a container published to 127.0.0.1")
     serve.add_argument("--data-dir", type=Path, default=Path(".lumberchunker"))
     serve.add_argument("--open", action="store_true", help="Open a browser automatically")
     run = commands.add_parser("segment", help="Segment a local document")

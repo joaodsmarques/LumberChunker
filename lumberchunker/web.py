@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
+import sys
 from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
@@ -191,8 +192,16 @@ def create_server(host="127.0.0.1", port=5050, directory=".lumberchunker", *,
     return server
 
 
+NETWORK_WARNING = """WARNING: listening on every network interface, with no login.
+The Host check only stops browsers. Any program that can reach this port can read
+saved documents and start runs that spend this server's API keys. Only use this
+inside a container whose port is published to 127.0.0.1, as docker-compose.yml does."""
+
+
 def serve(host, port, directory, open_browser=False):
     server = create_server(host, port, directory)
+    if host not in {"127.0.0.1", "localhost", "::1"}:
+        print(NETWORK_WARNING, file=sys.stderr, flush=True)
     url = f"http://127.0.0.1:{server.server_port}"
     print(f"LumberChunker: {url}\nPress Ctrl+C to stop. Runs are saved in {Path(directory).resolve()}.", flush=True)
     if open_browser:

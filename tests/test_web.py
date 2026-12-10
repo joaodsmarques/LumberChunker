@@ -1,6 +1,7 @@
 import base64
+from contextlib import redirect_stderr, redirect_stdout
 import http.client
-from io import BytesIO
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import re
@@ -8,6 +9,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 import offline  # noqa: F401
 from lumberchunker.core import DemoProvider
@@ -15,7 +17,7 @@ from lumberchunker.documents import Document
 from lumberchunker.providers import PROVIDER_NAMES, OpenAIProvider
 from lumberchunker.runs import RunStore
 from lumberchunker.storage import write_json
-from lumberchunker.web import STATIC, create_server
+from lumberchunker.web import STATIC, create_server, serve
 
 
 class WebTests(unittest.TestCase):
@@ -239,6 +241,25 @@ class RunStoreTests(unittest.TestCase):
         run = self.wait(store, store.create({"text": "a\n\nb"})["id"])
         self.assertEqual(run["status"], "failed")
         self.assertNotIn("secret-detail", run["error"])
+
+
+class ServeTests(unittest.TestCase):
+    def test_warns_only_when_listening_beyond_loopback(self):
+        with tempfile.TemporaryDirectory() as temp:
+            class FakeServer:  # never binds a socket
+                server_port, store = 5050, RunStore(temp)
+
+                def serve_forever(self):
+                    raise KeyboardInterrupt
+
+                def server_close(self):
+                    pass
+
+            for host, warned in [("127.0.0.1", False), ("0.0.0.0", True)]:
+                with self.subTest(host=host), patch("lumberchunker.web.create_server", return_value=FakeServer()), \
+                        redirect_stdout(StringIO()), redirect_stderr(StringIO()) as stderr:
+                    serve(host, 5050, temp)
+                self.assertEqual("no login" in stderr.getvalue(), warned)
 
 
 if __name__ == "__main__":
