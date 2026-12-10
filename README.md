@@ -1,13 +1,16 @@
 # LumberChunker 🪓
-
-> **Original implementation, as in the paper:** [`Code/LumberChunker-Segmentation.py`](Code/LumberChunker-Segmentation.py)<br>
-> **New (2026):** you can now find a more up-to-date version that works as a Python library, a command-line tool, or a small app in your browser. [Jump to the quick start ↓](#-quick-start-2026-version)
-
 This is the official repository for the paper [LumberChunker: Long-Form Narrative Document Segmentation](
 https://doi.org/10.48550/arXiv.2406.17526) by André V. Duarte, João D.S. Marques, Miguel Graça, Miguel Freire, Lei Li and Arlindo L. Oliveira<br>
 
 **Quick links:**  
 [Paper](https://doi.org/10.48550/arXiv.2406.17526) | [Blog Post](https://avduarte333.github.io/projects/lumberchunker/) | [GutenQA Dataset](https://huggingface.co/datasets/LumberChunker/GutenQA)
+
+**Original implementation, as in the paper:** [`Code/LumberChunker-Segmentation.py`](Code/LumberChunker-Segmentation.py)
+
+**New (2026):** we have made it easier to adapt LumberChunker to your needs. You can find it in [`lumberchunker/`](lumberchunker/), as a:
+- Python library
+- Command-line tool
+- Small browser app (demo)
 
 LumberChunker is a method leveraging an LLM to dynamically segment documents into semantically independent chunks. It iteratively prompts the LLM to identify the point within a group of sequential passages where the content begins to shift.
 
@@ -15,31 +18,42 @@ LumberChunker is a method leveraging an LLM to dynamically segment documents int
 
 
 ---
-## 🚀 Quick start (2026 version)
+## 🚀 Using the 2026 version
 
 You need Python 3.10 or newer, and no other dependencies.
 
 ```bash
 git clone https://github.com/joaodsmarques/LumberChunker.git
 cd LumberChunker
-python3 -m lumberchunker serve --open
+pip install -e .
 ```
 
-This opens a local app at http://127.0.0.1:5050. Click **Load example**, then **Segment document**,
-to try it without an API key. The demo splits at midpoints, so it is not real segmentation.
-For real results, choose **Gemini** or **OpenAI** and enter your model ID and API key.
-
-Prefer the command line?
+**Command line**
 
 ```bash
-pip install -e .
-export GEMINI_API_KEY=your-key
+export GEMINI_API_KEY=your-key   # or OPENAI_API_KEY with --provider openai
 lumberchunker segment book.txt --provider gemini --model YOUR_MODEL_ID --output chunks.json
 ```
 
+Input can be TXT, Markdown, JSON, EPUB or PDF. Use `--format csv` or `--format txt` for other outputs,
+and `--checkpoint checkpoint.json` (then `--resume`) to continue a run after an interruption.
+To try it without an API key: `lumberchunker segment examples/station.txt --output demo.json`.
+
+**Python library**
+
+```python
+from lumberchunker import GeminiProvider, load_document, segment
+
+result = segment(load_document("book.txt"), GeminiProvider(model="YOUR_MODEL_ID"))
+for chunk in result["chunks"]:
+    print(chunk["text"])
+```
+
+**Browser app (demo):** `lumberchunker serve --open` opens a small local app to try LumberChunker on your own text.
+
 The 2026 version fixes a few edge cases of the original script, so its chunks will not exactly match the paper's.
 [Methodology](docs/METHODOLOGY.md) explains the differences. The [full guide](docs/USAGE.md) covers
-file formats, the Python API, custom models, resuming runs, and Docker.
+all options, custom models, and Docker.
 
 <details>
 <summary><b>Run the original paper script</b></summary>
