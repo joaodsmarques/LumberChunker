@@ -5,12 +5,12 @@ https://doi.org/10.48550/arXiv.2406.17526) by André V. Duarte, João D.S. Marqu
 **Quick links:**  
 [Paper](https://doi.org/10.48550/arXiv.2406.17526) | [Blog Post](https://avduarte333.github.io/projects/lumberchunker/) | [GutenQA Dataset](https://huggingface.co/datasets/LumberChunker/GutenQA)
 
-**Original implementation, as in the paper:** [`Code/LumberChunker-Segmentation.py`](Code/LumberChunker-Segmentation.py)
-
-**New (2026):** we have made it easier to adapt LumberChunker to your needs. You can find it in [`lumberchunker/`](lumberchunker/), as a:
-- Python library
-- Command-line tool
-- Small browser app (demo)
+> **Original implementation, as in the paper:** [`Code/LumberChunker-Segmentation.py`](Code/LumberChunker-Segmentation.py)
+>
+> **New (2026):** we have made it easier to adapt LumberChunker to your needs. You can find it in [`lumberchunker/`](lumberchunker/), as a:
+> - Python library
+> - Command-line tool
+> - Small browser app (demo)
 
 LumberChunker is a method leveraging an LLM to dynamically segment documents into semantically independent chunks. It iteratively prompts the LLM to identify the point within a group of sequential passages where the content begins to shift.
 
