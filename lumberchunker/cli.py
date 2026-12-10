@@ -59,7 +59,8 @@ def main(argv=None):
         config = Config(args.threshold, args.attempts, args.retry_delay,
                         None if args.omit_temperature else args.temperature)
         def report(event):
-            print(f"{event['event']}: {event['processed']}/{event['total']} paragraphs", file=sys.stderr)
+            waiting = f" (waiting {event['wait']:g} s)" if event.get("wait") else ""
+            print(f"{event['event']}: {event['processed']}/{event['total']} paragraphs{waiting}", file=sys.stderr)
         if is_demo(provider):
             print("OFFLINE DEMO: midpoint boundaries, not semantic model output.", file=sys.stderr)
         result = segment(document, provider, config, checkpoint=args.checkpoint, resume=args.resume, progress=report)

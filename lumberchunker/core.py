@@ -1,6 +1,6 @@
 """Deterministic orchestration of the paper's sequential boundary procedure."""
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 import hashlib
 import json
 import math
@@ -16,6 +16,7 @@ from .storage import read_json, write_json
 ALGORITHM_VERSION = "paper-sequential-v1"
 CHECKPOINT_VERSION = 1  # independent of the result schema
 MAX_RETRY_WAIT = 60.0
+MAX_ATTEMPTS = 10
 DEMO_NAME = "demo"
 SYSTEM_PROMPT = """You will receive as input an english document with paragraphs identified by 'ID XXXX: <text>'.
 
@@ -35,11 +36,18 @@ class Cancelled(SegmentationError):
 
 
 class ProviderError(SegmentationError):
-    """Raised by a provider. ``retryable`` asks segment() to repeat the same window."""
+    """Raised by a provider. ``retryable`` asks segment() to repeat the same window.
 
-    def __init__(self, message, *, retryable=False):
+    ``retry_after`` is the minimum number of seconds to wait first, for example
+    from a rate limit's Retry-After header. Waits are capped at MAX_RETRY_WAIT.
+    """
+
+    def __init__(self, message, *, retryable=False, retry_after=None):
         super().__init__(message)
+        if retry_after is not None:
+            _check_number("Retry after", retry_after, math.inf)
         self.retryable = retryable
+        self.retry_after = retry_after
 
 
 @runtime_checkable
@@ -50,7 +58,7 @@ class Provider(Protocol):
     ``complete`` returns the model's raw reply text. Raise ProviderError for
     expected failures and set ``retryable=True`` only for transient ones. Any
     other exception fails the run, and only its type name is reported. A reply
-    that is not ``Answer: ID <number>`` inside the window is retried.
+    without exactly one ``Answer: ID <number>`` inside the window is retried.
     """
 
     name: str
@@ -85,8 +93,8 @@ class Config:
     def __post_init__(self):
         if type(self.threshold) is not int or not 1 <= self.threshold <= 100000:
             raise ValueError("Threshold must be an integer between 1 and 100000.")
-        if type(self.max_attempts) is not int or not 1 <= self.max_attempts <= 10:
-            raise ValueError("Attempts must be between 1 and 10.")
+        if type(self.max_attempts) is not int or not 1 <= self.max_attempts <= MAX_ATTEMPTS:
+            raise ValueError(f"Attempts must be between 1 and {MAX_ATTEMPTS}.")
         _check_number("Retry delay", self.retry_delay, 60)
         if self.temperature is not None:
             _check_number("Temperature", self.temperature, 2)
@@ -123,12 +131,17 @@ def make_window(document, start, threshold):
 
 
 def parse_boundary(response, start, end):
+    """Find 'Answer: ID <n>' anywhere in the reply, as the original script did.
+
+    Surrounding text, markdown and trailing punctuation are tolerated. A reply that
+    names two different IDs is ambiguous and rejected.
+    """
     if not isinstance(response, str):
         raise ValueError("Model returned no text.")
-    match = re.fullmatch(r"\s*Answer:\s*ID\s+(\d+)\s*", response, re.IGNORECASE)
-    if not match:
-        raise ValueError("Model must return exactly 'Answer: ID <number>'.")
-    boundary = int(match[1])
+    answers = {int(value) for value in re.findall(r"Answer:\W*ID\s*(\d+)", response, re.IGNORECASE)}
+    if len(answers) != 1:
+        raise ValueError("Model must answer with exactly one 'Answer: ID <number>'.")
+    boundary = answers.pop()
     if not start < boundary < end:
         raise ValueError("Boundary must be a non-first paragraph in the current window.")
     return boundary
@@ -137,16 +150,19 @@ def parse_boundary(response, start, end):
 class Checkpoint:
     """Completed boundary decisions for one exact run, saved after each decision.
 
-    A checkpoint is bound to the document text and paragraphs, configuration,
-    provider identity, prompt, and algorithm version. restore() replays every saved
-    decision against freshly built windows, so a checkpoint can never move the
-    cursor past text that was not shown to the provider.
+    A checkpoint is bound to the document text and paragraphs, the settings that
+    shape the output (threshold and temperature), provider identity, prompt, and
+    algorithm version. Retry settings are not bound, so a run that failed on
+    retries can resume with more attempts or a longer delay. restore() replays every
+    saved decision against freshly built windows, so a checkpoint can never move
+    the cursor past text that was not shown to the provider.
     """
 
     def __init__(self, path, document, config, provider):
         self.path = Path(path)
         self._document, self._config = document, config
-        source = {"document": document.to_dict(), "config": asdict(config),
+        output_settings = {"threshold": config.threshold, "temperature": config.temperature}
+        source = {"document": document.to_dict(), "config": output_settings,
                   "provider": provider.name, "model": provider.model,
                   "algorithm": ALGORITHM_VERSION, "prompt": SYSTEM_PROMPT}
         self._fingerprint = hashlib.sha256(
@@ -177,7 +193,7 @@ class Checkpoint:
                     or not previous < boundary < expected_end
                     or decision.get("estimated_tokens") != estimate_tokens(expected_window)
                     or type(decision.get("attempts")) is not int
-                    or not 1 <= decision["attempts"] <= self._config.max_attempts):
+                    or not 1 <= decision["attempts"] <= MAX_ATTEMPTS):
                 raise ValueError("Checkpoint trace does not match valid window decisions.")
             previous = boundary
         return boundaries, trace
@@ -249,8 +265,12 @@ def segment(document: Document, provider: Provider, config: Config | None = None
             except ProviderError as exc:
                 if not exc.retryable or attempt == config.max_attempts:
                     raise SegmentationError(f"Boundary selection failed at paragraph {start}: {exc}") from exc
-                report("retry", processed=start, attempt=attempt)
-                wait(min(MAX_RETRY_WAIT, config.retry_delay * 2 ** (attempt - 1)))
+                delay = config.retry_delay * 2 ** (attempt - 1)
+                if exc.retry_after is not None:
+                    delay = max(delay, exc.retry_after)
+                delay = min(MAX_RETRY_WAIT, delay)
+                report("retry", processed=start, attempt=attempt, wait=delay)
+                wait(delay)
         check_cancel()
         trace.append({"start": start, "window_end": end, "boundary": boundary,
                       "estimated_tokens": estimate_tokens(window), "attempts": attempt})
