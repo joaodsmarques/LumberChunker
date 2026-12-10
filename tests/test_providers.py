@@ -91,6 +91,24 @@ class ProviderTests(unittest.TestCase):
                 self.assertNotIn("secret", str(caught.exception))
                 self.assertEqual(caught.exception.retryable, code in {429, 500, 503})
 
+    def test_rate_limits_honor_retry_after_and_otherwise_wait_a_minute(self):
+        cases = [(429, {"Retry-After": "7"}, 7.0), (429, {"Retry-After": "5000"}, 60.0), (429, {}, 60.0),
+                 (429, {"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}, 60.0), (503, {"Retry-After": "3"}, 3.0),
+                 (503, {}, None), (500, None, None), (401, {}, None)]
+        for code, headers, expected in cases:
+            with self.subTest(code=code, headers=headers), \
+                    patch("lumberchunker.providers.request.build_opener") as build:
+                build.return_value.open.side_effect = HTTPError("u", code, "m", headers, BytesIO(b""))
+                with self.assertRaises(ProviderError) as caught:
+                    post_json("https://example.invalid", {}, {}, 1)
+                self.assertEqual(caught.exception.retry_after, expected)
+
+    def test_keys_that_cannot_be_sent_in_a_header_are_rejected_up_front(self):
+        for key in ["sk-‑abc", "sk-abc\x00", "sk-a\nb", "sk-\tabc"]:
+            with self.subTest(key=key), self.assertRaises(ValueError) as caught:
+                OpenAIProvider("test-model", key)
+            self.assertNotIn(key.strip(), str(caught.exception))
+
     def test_connection_errors_are_sanitized(self):
         with patch("lumberchunker.providers.request.build_opener") as build:
             build.return_value.open.side_effect = URLError("secret-key")

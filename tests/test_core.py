@@ -3,6 +3,7 @@ from pathlib import Path
 import random
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import offline  # noqa: F401
 from lumberchunker import Config, DemoProvider, Document, segment
@@ -56,10 +57,16 @@ class CoreTests(unittest.TestCase):
 
     def test_reject_invalid_ids_and_ambiguous_text(self):
         for response in ["Answer: ID 2", "Answer: ID 5", "Answer: ID 1", "Answer: ID -1",
-                         "ID 3", "Answer: ID 3 then Answer: ID 4", "Answer: ID 3.0", None]:
+                         "ID 3", "Answer: ID 3 then Answer: ID 4", "Answer: ID XXXX", "", None]:
             with self.subTest(response=response), self.assertRaises(ValueError):
                 parse_boundary(response, 2, 5)
-        self.assertEqual(parse_boundary("\nAnswer: ID 0003\n", 2, 5), 3)
+
+    def test_accept_answer_with_surrounding_text_like_the_original_script(self):
+        for response in ["\nAnswer: ID 0003\n", "Answer: ID 3.", "**Answer: ID 3**", "Answer: **ID 3**",
+                         "answer: id 3", "The tone changes here.\nAnswer: ID 3",
+                         "Answer: ID 3\nParagraph 3 moves to a new scene.", "Answer: ID 3 (Answer: ID 3)"]:
+            with self.subTest(response=response):
+                self.assertEqual(parse_boundary(response, 2, 5), 3)
 
     def test_invalid_reply_retries_identical_window(self):
         provider = FakeProvider(["Answer: ID 0", "Answer: ID 1"])
@@ -101,11 +108,48 @@ class CoreTests(unittest.TestCase):
             for changed_doc, config, provider in [
                 (Document.from_text("changed"), Config(), DemoProvider()),
                 (doc, Config(threshold=100), DemoProvider()),
+                (doc, Config(temperature=0.5), DemoProvider()),
+                (doc, Config(temperature=None), DemoProvider()),
                 (doc, Config(), FakeProvider([])),
                 (Document.from_records(["a", "b"]), Config(), DemoProvider()),
             ]:
                 with self.subTest(), self.assertRaises(ValueError):
                     segment(changed_doc, provider, config, checkpoint=path, resume=True)
+
+    def test_resume_accepts_changed_retry_settings(self):
+        doc = Document.from_records(["a", "b", "c", "d"])
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "checkpoint.json"
+            first = FakeProvider([ProviderError("Busy.", retryable=True), "Answer: ID 2",
+                                  ProviderError("Busy.", retryable=True), ProviderError("Busy.", retryable=True)])
+            with self.assertRaises(SegmentationError):
+                segment(doc, first, Config(max_attempts=2, retry_delay=0), checkpoint=path)
+            # The saved decision took 2 attempts; resuming with fewer or more must both work.
+            for attempts in (1, 5):
+                with self.subTest(attempts=attempts):
+                    second = FakeProvider(["Answer: ID 3"])
+                    result = segment(doc, second, Config(max_attempts=attempts, retry_delay=0.5),
+                                     checkpoint=path, resume=True)
+                    self.assertEqual([c["start_paragraph"] for c in result["chunks"]], [0, 2, 3])
+                    self.assertEqual(result["trace"][0]["attempts"], 2)
+                    path.write_text(json.dumps({**json.loads(path.read_text()),
+                                                "boundaries": [2], "trace": result["trace"][:1]}))
+
+    def test_retry_waits_at_least_retry_after_and_at_most_the_cap(self):
+        events = []
+        provider = FakeProvider([ProviderError("Rate limited.", retryable=True, retry_after=0.05), "Answer: ID 1"])
+        segment(Document.from_records(["a", "b"]), provider, Config(retry_delay=0), progress=events.append)
+        self.assertEqual([e["wait"] for e in events if e["event"] == "retry"], [0.05])
+        events.clear()
+        with patch("lumberchunker.core.MAX_RETRY_WAIT", 0.01):
+            provider = FakeProvider([ProviderError("Rate limited.", retryable=True, retry_after=3600), "Answer: ID 1"])
+            segment(Document.from_records(["a", "b"]), provider, Config(retry_delay=0), progress=events.append)
+        self.assertEqual([e["wait"] for e in events if e["event"] == "retry"], [0.01])
+
+    def test_invalid_retry_after_is_rejected(self):
+        for value in [-1, float("nan"), float("inf"), "5", True]:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                ProviderError("x", retryable=True, retry_after=value)
 
     def test_corrupt_checkpoint_boundaries_rejected(self):
         doc = Document.from_records(["a", "b", "c"])

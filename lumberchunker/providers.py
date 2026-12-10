@@ -6,11 +6,12 @@ requests through a proxy or to test without a network.
 """
 
 import json
+import math
 import os
 import re
 from urllib import error, request
 
-from .core import DEMO_NAME, DemoProvider, ProviderError
+from .core import DEMO_NAME, MAX_RETRY_WAIT, DemoProvider, ProviderError
 
 MAX_RESPONSE = 2 * 1024 * 1024
 RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
@@ -19,6 +20,21 @@ RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
 class _NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
+
+
+def _retry_after(status, headers):
+    """Seconds to wait before retrying an HTTP error, or None for the normal backoff.
+
+    Honors a numeric Retry-After header. A rate limit without one waits a full
+    minute, like the original research script, because quotas are usually per minute.
+    """
+    try:
+        seconds = float(headers.get("Retry-After", ""))
+        if math.isfinite(seconds) and seconds >= 0:
+            return min(seconds, MAX_RETRY_WAIT)
+    except (AttributeError, TypeError, ValueError):
+        pass
+    return MAX_RETRY_WAIT if status == 429 else None
 
 
 def post_json(url, payload, headers, timeout):
@@ -33,10 +49,10 @@ def post_json(url, payload, headers, timeout):
         return json.loads(data)
     except error.HTTPError as exc:
         # Deliberately exclude bodies, URLs, headers, SDK reprs, and key values.
-        status = exc.code
+        status, retry_after = exc.code, _retry_after(exc.code, exc.headers)
         exc.close()
         raise ProviderError(f"Provider returned HTTP {status}. Check credentials, model access, and quota.",
-                            retryable=status in RETRYABLE_STATUS) from None
+                            retryable=status in RETRYABLE_STATUS, retry_after=retry_after) from None
     except (error.URLError, TimeoutError, ConnectionError, OSError):
         raise ProviderError("Provider connection failed or timed out.", retryable=True) from None
     except (json.JSONDecodeError, UnicodeError):
@@ -51,8 +67,11 @@ class _LiveProvider:
         if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{1,160}", model):
             raise ValueError("Enter a valid provider model ID.")
         key = api_key or os.environ.get(self.key_env, "")
-        if not isinstance(key, str) or not key.strip() or "\n" in key or "\r" in key:
+        if not isinstance(key, str) or not key.strip():
             raise ValueError(f"Set {self.key_env} or enter a key for this run.")
+        if not key.strip().isascii() or not key.strip().isprintable():
+            # Such keys cannot be sent in an HTTP header; usually a copy-paste artifact.
+            raise ValueError("API key contains unexpected characters. Copy it again from your provider.")
         if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 1 <= timeout <= 120:
             raise ValueError("Provider timeout must be between 1 and 120 seconds.")
         self.model, self._key, self.timeout, self._transport = model, key.strip(), timeout, transport

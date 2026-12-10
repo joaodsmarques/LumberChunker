@@ -84,7 +84,7 @@ async function poll(generation) {
     $('resume').hidden = !['failed', 'cancelled', 'interrupted'].includes(job.status);
     $('run-error').textContent = job.error || ''; $('run-error').hidden = !job.error;
     $('result-mode').hidden = false; $('result-mode').textContent = job.demo ? 'OFFLINE DEMO' : job.model;
-    $('logs').textContent = job.logs.map(e => `${new Date(e.time).toLocaleTimeString()}  ${e.event}  ${e.processed}/${e.total}${e.attempt ? `  attempt ${e.attempt}` : ''}`).join('\n');
+    $('logs').textContent = job.logs.map(e => `${new Date(e.time).toLocaleTimeString()}  ${e.event}  ${e.processed}/${e.total}${e.attempt ? `  attempt ${e.attempt}` : ''}${e.wait ? `  waiting ${e.wait}s` : ''}`).join('\n');
     if (job.status === 'completed') {
       const output = await api(`/api/runs/${currentId}/result`);
       if (generation !== selection) return;
