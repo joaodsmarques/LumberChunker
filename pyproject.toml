@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lumberchunker"
+dynamic = ["version"]
+description = "Paper-aligned long-form narrative segmentation with a local browser UI"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    {name = "André V. Duarte"}, {name = "João D.S. Marques"}, {name = "Miguel Graça"},
+    {name = "Miguel Freire"}, {name = "Lei Li"}, {name = "Arlindo L. Oliveira"},
+]
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["chunking", "segmentation", "rag", "llm", "narrative"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Text Processing :: Linguistic",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.urls]
+Repository = "https://github.com/joaodsmarques/LumberChunker"
+Paper = "https://aclanthology.org/2024.findings-emnlp.377/"
+Dataset = "https://huggingface.co/datasets/LumberChunker/GutenQA"
+
+[project.optional-dependencies]
+pdf = ["pypdf>=5,<7"]
+dev = ["build>=1,<2", "ruff>=0.9,<1"]
+
+[project.scripts]
+lumberchunker = "lumberchunker.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "lumberchunker.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["lumberchunker*"]
+
+[tool.setuptools.package-data]
+lumberchunker = ["static/*"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E9", "F63", "F7", "F82"]

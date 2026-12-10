@@ -1,0 +1,5 @@
+*
+!lumberchunker/
+!lumberchunker/**
+**/__pycache__/
+**/*.pyc

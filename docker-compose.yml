@@ -1,0 +1,13 @@
+services:
+  lumberchunker:
+    build: .
+    ports:
+      - "127.0.0.1:5050:5050"
+    volumes:
+      - lumberchunker-data:/data
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    restart: unless-stopped
+volumes:
+  lumberchunker-data:

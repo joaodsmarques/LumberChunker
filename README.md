@@ -1,4 +1,8 @@
 # LumberChunker 🪓
+
+> **Original implementation, as in the paper:** [`Code/LumberChunker-Segmentation.py`](Code/LumberChunker-Segmentation.py)<br>
+> **New (2026):** you can now find a more up-to-date version that works as a Python library, a command-line tool, or a small app in your browser. [Jump to the quick start ↓](#-quick-start-2026-version)
+
 This is the official repository for the paper [LumberChunker: Long-Form Narrative Document Segmentation](
 https://doi.org/10.48550/arXiv.2406.17526) by André V. Duarte, João D.S. Marques, Miguel Graça, Miguel Freire, Lei Li and Arlindo L. Oliveira<br>
 
@@ -11,12 +15,42 @@ LumberChunker is a method leveraging an LLM to dynamically segment documents int
 
 
 ---
-## LumberChunker Example - Segmenting a Book
-⚠ Important: Whether using Gemini or ChatGPT, don't forget to add the API key / (Project ID, Location) in LumberChunker-Segmentation.py<br>
+## 🚀 Quick start (2026 version)
+
+You need Python 3.10 or newer, and no other dependencies.
+
+```bash
+git clone https://github.com/joaodsmarques/LumberChunker.git
+cd LumberChunker
+python3 -m lumberchunker serve --open
+```
+
+This opens a local app at http://127.0.0.1:5050. Click **Load example**, then **Segment document**,
+to try it without an API key. The demo splits at midpoints, so it is not real segmentation.
+For real results, choose **Gemini** or **OpenAI** and enter your model ID and API key.
+
+Prefer the command line?
+
+```bash
+pip install -e .
+export GEMINI_API_KEY=your-key
+lumberchunker segment book.txt --provider gemini --model YOUR_MODEL_ID --output chunks.json
+```
+
+The 2026 version fixes a few edge cases of the original script, so its chunks will not exactly match the paper's.
+[Methodology](docs/METHODOLOGY.md) explains the differences. The [full guide](docs/USAGE.md) covers
+file formats, the Python API, custom models, resuming runs, and Docker.
+
+<details>
+<summary><b>Run the original paper script</b></summary>
+
+⚠ Whether using Gemini or ChatGPT, add your API key / (Project ID, Location) in `Code/LumberChunker-Segmentation.py` first.
 
 ```
 python LumberChunker-Segmentation.py --out_path <output directory path> --model_type <Gemini | ChatGPT> --book_name <target book name>
 ```
+</details>
+
 ---
 
 ### 📚 [GutenQA](https://huggingface.co/datasets/LumberChunker/GutenQA)
@@ -71,3 +105,8 @@ If you find this work useful, please consider citing our paper:
 ```
 
 
+
+---
+## License
+
+[MIT](LICENSE)

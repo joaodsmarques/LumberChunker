@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LumberChunker · Narrative segmentation</title>
+  <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+</head>
+<body>
+  <header><a class="brand" href="/">LumberChunker<span>LONG-FORM NARRATIVE SEGMENTATION</span></a><span class="local">● Local workspace</span></header>
+  <main>
+    <section class="intro"><p class="eyebrow">FROM DOCUMENTS TO COHERENT PASSAGES</p><h1>Find where the story shifts.</h1><p>Bring a document, choose a model, and explore the boundaries between ideas.</p></section>
+    <div class="workspace">
+      <aside class="setup">
+        <h2><span class="step">01</span> Your document</h2>
+        <label class="upload" for="file">Choose a file<span>TXT · Markdown · JSON · EPUB · PDF¹ / up to 10 MB</span></label>
+        <input id="file" type="file" accept=".txt,.md,.json,.epub,.pdf">
+        <div class="row"><label for="title">Document name</label><button type="button" id="sample" class="link">Load example</button></div>
+        <input id="title" value="Untitled document" maxlength="160">
+        <label for="text">Or paste your text <span class="muted">(blank lines separate paragraphs)</span></label>
+        <textarea id="text" rows="9" placeholder="Paste a story, chapter, or long-form document here…"></textarea>
+        <p id="source-info" class="hint">Your source stays local in demo mode. Live runs send windows to the selected provider.</p>
+        <h2><span class="step">02</span> Segmentation</h2>
+        <label for="provider">Mode / provider</label>
+        <select id="provider"><option value="demo">Offline demonstration</option><option value="gemini">Gemini API</option><option value="openai">OpenAI API</option></select>
+        <p id="mode-note" class="notice">Demo uses deterministic midpoint boundaries to try the workflow. It does not detect semantic shifts.</p>
+        <div id="live-fields" hidden>
+          <label for="model">Model ID</label><input id="model" placeholder="Enter a model ID available to your account" autocomplete="off">
+          <label for="key">API key <span class="muted">(optional if set on server)</span></label><input id="key" type="password" autocomplete="off" placeholder="Used for this run; never saved">
+          <label class="check"><input id="omit-temperature" type="checkbox"> Use provider default temperature</label>
+        </div>
+        <label for="threshold">Context target <span id="threshold-value">550 approximate tokens</span></label>
+        <input id="threshold" type="number" min="1" max="100000" value="550">
+        <p class="hint">550 follows the paper’s best tested target. Whole paragraphs may exceed it.</p>
+        <button id="start" type="button" class="primary">Segment document <span>→</span></button>
+        <p class="hint">¹ PDF extraction requires the optional PDF package; scanned pages require OCR. Review extracted text before running.</p>
+      </aside>
+      <section class="results">
+        <div class="row"><h2><span class="step">03</span> Explore chunks</h2><span id="result-mode" class="tag" hidden></span></div>
+        <div id="message" role="alert" hidden></div>
+        <div id="empty" class="empty"><div class="empty-mark">¶</div><h3>A clear view of every boundary.</h3><p>Load the example and run the offline demo to explore the interface. For semantic segmentation, select a provider and model.</p><p class="hint">Each paragraph belongs to exactly one chunk. The selected boundary begins the next model window.</p></div>
+        <div id="run-panel" hidden>
+          <div class="row"><div><h3 id="run-title"></h3><p id="status" aria-live="polite"></p></div><div class="actions"><button id="cancel" hidden>Cancel</button><button id="resume" hidden>Resume run</button></div></div>
+          <progress id="progress" value="0" max="100" aria-label="Paragraphs processed"></progress>
+          <p id="run-error" role="alert" hidden></p>
+          <details><summary>Run activity</summary><pre id="logs"></pre></details>
+        </div>
+        <div id="output" hidden>
+          <div id="stats" class="stats"></div>
+          <div class="row export"><label for="search">Find in chunks</label><nav aria-label="Download results"><a id="json">JSON</a><a id="csv">CSV</a><a id="txt">Source TXT</a></nav></div>
+          <input id="search" type="search" placeholder="Search text…">
+          <div class="reader"><div id="chunk-list" aria-label="Chunks"></div><article><p id="chunk-meta" class="eyebrow"></p><pre id="chunk-text"></pre></article></div>
+          <details><summary>Boundary decisions</summary><pre id="trace"></pre></details>
+        </div>
+        <section class="history"><div class="row"><h2>Saved runs</h2><button id="refresh" class="link">Refresh</button></div><p class="hint">Runs persist on this computer. Interrupted runs can resume from their last saved boundary.</p><div id="runs"></div></section>
+      </section>
+    </div>
+  </main>
+  <footer>LumberChunker · Duarte et al., EMNLP 2024 <a href="https://aclanthology.org/2024.findings-emnlp.377/" target="_blank" rel="noreferrer">Read the paper ↗</a></footer>
+</body>
+</html>
