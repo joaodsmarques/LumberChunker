@@ -5,7 +5,7 @@
 | File | Responsibility |
 | --- | --- |
 | `lumberchunker/documents.py` | Input validation, paragraph offsets, JSON, EPUB spine order, optional PDF |
-| `lumberchunker/core.py` | Prompt, windows, strict boundaries, finite retries, the `Provider` interface and its error mode, `DemoProvider`, and `Checkpoint` (fingerprint, replay verification, saves) |
+| `lumberchunker/core.py` | Prompt, windows, boundary parsing and validation, finite retries, the `Provider` interface and its error mode, `DemoProvider`, and `Checkpoint` (fingerprint, replay verification, saves) |
 | `lumberchunker/results.py` | Result schema (`SCHEMA_VERSION`), source slicing into chunks, JSON/TXT/CSV exports |
 | `lumberchunker/providers.py` | Live REST providers, the default `post_json` transport, and the provider registry (`PROVIDER_NAMES`, `make_provider`) |
 | `lumberchunker/runs.py` | `RunStore`: one active run, background worker, cancel/resume, per-run files |
@@ -35,9 +35,9 @@ changing persisted field meanings. Keep old benchmark outputs intact.
 | Providers created at import, placeholder credentials edited in source | Lazy selected provider, environment or per-run key |
 | Only a hard-coded online corpus accepted | Local documents and explicit JSON paragraph records |
 | Selected boundary incremented unconditionally | Next window starts exactly at the chosen ID |
-| Arbitrary/stale/first IDs accepted | Strict syntax and submitted-window bounds |
+| Arbitrary/stale/first IDs accepted | One unambiguous answer inside the submitted window |
 | Cursor moves on bad output/refusal | Retry same window or fail with saved checkpoint |
-| Unbounded `while True` request retries | Classified failures, finite attempts, request timeout |
+| Unbounded `while True` request retries | Classified failures, finite attempts, `Retry-After`-aware backoff, request timeout |
 | Last five paragraphs bypass model logic | Process short tails and handle single paragraph explicitly |
 | Threshold-crossing and final paragraph excluded from prompts | Include whole crossing/final paragraphs |
 | Intermediate chapter metadata omitted | Ordered distinct chapter metadata for each chunk |
@@ -74,15 +74,19 @@ application boundaries, not an authentication system for Internet hosting.
 See [the current verification snapshot](VERIFICATION.md) for checks actually run
 and remaining environment-dependent checks.
 
-The repository has no automated test suite or CI. These checks need no
-credentials or network access:
+The offline test suites need no credentials, API credits or network access.
+`tests/offline.py` makes any test fail that tries to connect beyond loopback.
+GitHub Actions (`.github/workflows/tests.yml`) runs them on every push and pull
+request for Python 3.10, 3.12 and 3.13. Locally:
 
 ```bash
+python -m unittest discover -s tests
 node --check lumberchunker/static/app.js
+node --test tests/frontend.test.cjs
 lumberchunker validate examples/station.txt
 lumberchunker segment examples/station.txt --provider demo --output /tmp/station-check.json
 # After installing developer extras (pip install -e '.[dev]'):
-ruff check lumberchunker
+ruff check lumberchunker tests
 python -m build
 ```
 
@@ -98,8 +102,6 @@ provider quality, or benchmark reproduction.
 
 ## Remaining work
 
-- An automated test suite and CI. Use fake providers and transports so no test
-  needs credentials or network access.
 - Live provider smoke tests and comparison of boundary quality to manual examples.
 - Full browser layout QA and Docker image build/run in an environment that allows
   local server processes and dependencies. Compose syntax can be checked locally.

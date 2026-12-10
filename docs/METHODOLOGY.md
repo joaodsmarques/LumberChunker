@@ -11,7 +11,9 @@ the original repository's `system_prompt`, which follows Appendix B.
 2. Add whole paragraphs to a window, including the paragraph that crosses the
    approximate context threshold. Default threshold: 550.
 3. Ask the selected LLM for the first paragraph at which the narrative shifts.
-   Require exactly `Answer: ID <number>`, allowing whitespace/leading zeros.
+   Look for `Answer: ID <number>` anywhere in the reply, as the original script
+   did, so surrounding text, markdown and punctuation are tolerated. A reply that
+   names two different IDs is ambiguous and is retried.
 4. Validate that the ID is inside the submitted window and strictly after its
    first paragraph. The chunk ends before that paragraph.
 5. Start the next window at that same paragraph. Continue until the remaining
@@ -38,7 +40,10 @@ policies. This implementation makes those choices explicit:
   attempt limit (default 3). Failure stops the run. Source text is not skipped.
 - Authentication/client errors and refusals fail explicitly; they do not become
   fabricated semantic boundaries. Transient network errors, selected HTTP server
-  errors and rate limits are retryable. Requests time out after 60 seconds by
+  errors and rate limits are retryable. Retries back off exponentially from the
+  retry delay; a rate limit waits as long as its `Retry-After` header asks, or a
+  full minute without one, like the original script. No wait exceeds 60 seconds.
+  Requests time out after 60 seconds by
   default; API callers can configure a provider timeout up to 120 seconds.
 - Cancellation is cooperative between requests and during retry waits. An active
   request can finish or time out before cancellation takes effect. Completed
@@ -75,8 +80,10 @@ text. Editing imported text discards explicit JSON paragraph/chapter annotations
 and splits again at blank lines.
 
 Checkpoints fingerprint the exact text, paragraph offsets/chapter metadata,
-configuration, provider/model identity, prompt, and algorithm version. Resume
-rejects mismatches rather than mixing outputs. A checkpoint stores only completed
+threshold, temperature, provider/model identity, prompt, and algorithm version.
+Resume rejects mismatches rather than mixing outputs. Retry settings (attempts and
+delay) are not fingerprinted, so a run that failed on retries can resume with more
+attempts or a longer delay. A checkpoint stores only completed
 boundaries and a trace, never credentials. It does not guarantee that a changed
 remote model behind the same ID will behave identically.
 

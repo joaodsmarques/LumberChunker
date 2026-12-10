@@ -63,7 +63,8 @@ _Avoid_: job, task
 
 **Checkpoint**:
 The saved boundaries and trace of an unfinished run, valid only for the exact
-document, settings, prompt, and provider it was made with.
+document, threshold, temperature, prompt, and provider it was made with. Retry
+settings may change on resume.
 _Avoid_: snapshot, save file
 
 **Result**:

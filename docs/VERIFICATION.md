@@ -1,33 +1,30 @@
-# Verification snapshot — 2026-11-30
+# Verification snapshot — 2026-12-10
 
-This records checks actually run after the provider/checkpoint/run-store refactor.
-No model API requests were made and no keys were provisioned. The repository has
-no CI, so nothing here was re-run automatically.
-
-The offline test suites listed first were run on that date and later removed from
-the repository. Their results describe the code as it was then; they cannot be
-re-run from this checkout.
+This records checks actually run. No model API requests were made and no keys
+were used. The offline suites block any connection beyond loopback, so they need
+no credentials or API credits. GitHub Actions (`.github/workflows/tests.yml`) re-runs
+them on every push and pull request.
 
 | Check | Result |
 | --- | --- |
-| Python 3.14 offline suite (since removed) | 59 passed, 1 optional PDF integration skipped |
-| Frontend Node interaction tests (since removed) | 4 passed |
+| Python 3.12 offline suite (`python -m unittest discover -s tests`), with `pypdf` 6.6 | 67 passed |
+| Python 3.11 and 3.13 offline suite, without `pypdf` | 66 passed, 1 optional PDF test skipped |
+| Frontend Node interaction tests (`node --test tests/frontend.test.cjs`) | 4 passed |
 | JavaScript syntax (`node --check`) | Passed |
-| CLI `--version`, validate + demo on `examples/station.txt` | Passed; 8 paragraphs → 4 demonstration chunks |
-| Real HTTP socket | Passed: `serve` on a loopback port; health, demo run, CSV export, foreign Host refused |
-| Wheel build (offline, `pip wheel --no-build-isolation`) | Passed; all modules, static assets and dynamic version included |
-| `ruff check` | Not run (ruff not installed) |
-| Python 3.10–3.13 | Unverified |
+| CLI demo on `examples/station.txt` | Passed; 8 paragraphs → 4 demonstration chunks |
+| Wheel build (`python -m build --no-isolation`) | Passed; all modules and static assets included |
+| Static name/syntax check (`pyflakes`) | Clean, apart from the intentional `import offline  # noqa: F401` |
+| `ruff check` | Not run locally (ruff not installed); runs in CI |
+| Python 3.10 | Not run locally; runs in CI |
 | Browser session / layout QA | Unverified |
 | Docker image build/run | Unverified |
-| Real PDF extraction | Unverified: optional `pypdf` not installed |
-| Live Gemini/OpenAI model behavior | Unverified; intentionally deferred until credentials are available |
+| Live Gemini/OpenAI model behavior | Unverified; needs credentials |
 | Retrieval/RAG benchmark reproduction | Not performed; historical notebooks retained |
 
-The removed HTTP suite ran request bytes through the server's parser and handlers
-with an in-memory socket. It covered worker completion, source exports, reloading
-saved runs, interrupted-run recovery, cancel/resume, source metadata, request
-guards and credential isolation. It did not show that a browser renders the UI correctly.
+The HTTP suite runs request bytes through the server's parser and handlers with
+an in-memory socket. It covers worker completion, source exports, reloading saved
+runs, interrupted-run recovery, cancel/resume, source metadata, request guards and
+credential isolation. It does not show that a browser renders the UI correctly.
 
 The next integration session should follow the browser/provider checklist in
 [MAINTENANCE.md](MAINTENANCE.md) and record its results here. Do not treat the
